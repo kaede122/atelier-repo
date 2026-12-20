@@ -9,8 +9,8 @@ SourceForge — not in this Git repository.**
 - Download browser: <https://sourceforge.net/projects/atelier-repository/files/>
 - Artix x86_64 files: <https://sourceforge.net/projects/atelier-repository/files/artix/x86_64/>
 
-GitHub stores only the documentation, landing page, and layout. Root-level
-package artifacts are excluded by `.gitignore`.
+GitHub stores only the documentation and directory layout. Root-level package
+artifacts are excluded by `.gitignore`.
 
 ## Directory layout
 
@@ -46,13 +46,6 @@ Switch to `Required` after package and database signing is enabled.
 
 The `common` and `cachyos` channels are reserved in the layout but are not yet
 published on SourceForge.
-
-## GitHub Pages (landing page only)
-
-The workflow in `.github/workflows/pages.yml` can publish this repository's
-root `index.html` as a landing page that links to SourceForge. To enable it,
-configure **Settings → Pages → Build and deployment → GitHub Actions**.
-GitHub Pages is not used to serve packages or Pacman databases.
 
 ## Publishing packages
 
