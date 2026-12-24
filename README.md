@@ -86,7 +86,11 @@ Script tersebut:
    `Server` langsung dan `SigLevel = Required`;
 6. beralih ke konfigurasi permanen yang memakai
    `Include = /etc/pacman.d/atelier-common-mirrorlist` (dan mirrorlist Artix
-   untuk host Artix/Atelier);
+   untuk host Artix/Atelier). Section `[atelier-common]`/`[atelier-artix]`
+   disisipkan sebelum section repository pertama (biasanya `[system]`) agar
+   paket Atelier didahulukan, sedangkan paket yang tidak ada di Atelier tetap
+   diambil dari `[system]`/`[world]`/`[galaxy]`/`[extra]` di bawahnya; section
+   Atelier lama dihapus lebih dulu sehingga tidak duplikat dan idempoten;
 7. memulihkan `/etc/pacman.conf` bila refresh database final gagal.
 
 `strap.sh` menolak dijalankan dari stdin/pipe. **Jangan** memakai
@@ -124,6 +128,14 @@ lalu memperbarui kedua file secara atomik.
 
 ## Konfigurasi Pacman
 
+Pacman memilih paket dari section repository pertama yang menyediakannya.
+Karena itu section Atelier harus berada di atas section repo sistem (biasanya
+`[system]`, lalu `[world]`/`[galaxy]`/`[extra]`): paket Atelier didahulukan,
+sedangkan paket yang tidak ada di Atelier otomatis dicari ke repo di bawahnya.
+`strap.sh` menyisipkan kedua section tersebut tepat sebelum section repo
+pertama dan menghapus salinan lama agar tidak duplikat; `[options]` tetap di
+paling atas.
+
 Untuk Artix/Atelier Workstation (termasuk `XferCommand` wajib di `[options]`
 agar signature SourceForge dapat diunduh; `curl` harus terpasang):
 
@@ -138,7 +150,14 @@ Include = /etc/pacman.d/atelier-common-mirrorlist
 [atelier-artix]
 SigLevel = Required
 Include = /etc/pacman.d/atelier-artix-mirrorlist
+
+[system]
+Include = /etc/pacman.d/mirrorlist
 ```
+
+Contoh di atas menempatkan section Atelier di atas `[system]`. Jangan
+menaruhnya di bagian paling bawah setelah repo sistem jika ingin paket Atelier
+diprioritaskan.
 
 Untuk Arch/CachyOS, gunakan kanal `common` saja:
 
@@ -147,6 +166,9 @@ Untuk Arch/CachyOS, gunakan kanal `common` saja:
 SigLevel = Required
 Include = /etc/pacman.d/atelier-common-mirrorlist
 ```
+
+Letakkan `[atelier-common]` di atas `[core]`/`[extra]` dengan aturan prioritas
+yang sama.
 
 Jangan memakai `SigLevel = Optional TrustAll`. Jangan menambahkan
 `[atelier-cachyos]` sebelum direktori dan paket kanal tersebut benar-benar

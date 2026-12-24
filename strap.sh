@@ -69,7 +69,9 @@ chmod 0700 "$WORKDIR"
 CONFIG_BACKUP="$WORKDIR/pacman.conf.original"
 cp -a -- "$PACMAN_CONF" "$CONFIG_BACKUP"
 
-# Remove existing Atelier sections before appending the versions managed here.
+# Remove existing Atelier sections so the managed copies can be inserted in
+# the highest repository-priority position. Collapse blank lines left behind
+# to keep repeated runs byte-identical.
 strip_atelier_sections() {
     local input="$1"
     awk '
@@ -83,11 +85,22 @@ strip_atelier_sections() {
             name = section_name($0)
             skip = (name == "atelier-common" || name == "atelier-artix" || name == "atelier-cachyos")
         }
-        !skip { print }
+        skip { next }
+        {
+            if ($0 ~ /^[[:space:]]*$/) {
+                if (last_blank) {
+                    next
+                }
+                last_blank = 1
+            } else {
+                last_blank = 0
+            }
+            print
+        }
     ' "$input"
 }
 
-append_atelier_sections() {
+print_atelier_sections() {
     local include_mirrorlists="$1"
     local path first=true
     for channel in atelier-common atelier-artix; do
@@ -108,6 +121,65 @@ append_atelier_sections() {
             printf 'Server = %s/%s/$arch\n' "$REPOSITORY_BASE_URL" "$path"
         fi
     done
+}
+
+# Pacman resolves packages from the first repository section that provides
+# them. Insert the Atelier sections before the first non-[options] section
+# (normally [system]) so Atelier packages take priority while missing packages
+# still fall back to the system, galaxy, extra, and remaining sections below.
+insert_atelier_sections() {
+    local base="$1"
+    local sections="$2"
+    local output="$3"
+
+    awk -v sections_file="$sections" '
+        function section_name(line, value) {
+            value = line
+            sub(/^[[:space:]]*\[/, "", value)
+            sub(/\].*$/, "", value)
+            return value
+        }
+        BEGIN {
+            while ((getline line < sections_file) > 0) {
+                block[++block_count] = line
+            }
+            close(sections_file)
+        }
+        { lines[++line_count] = $0 }
+        END {
+            insert_before = line_count + 1
+            for (i = 1; i <= line_count; i++) {
+                if (lines[i] ~ /^[[:space:]]*\[[^]]+\][[:space:]]*(#.*)?$/ &&
+                    section_name(lines[i]) != "options") {
+                    insert_before = i
+                    break
+                }
+            }
+            last = insert_before - 1
+            while (last > 0 && lines[last] ~ /^[[:space:]]*$/) {
+                last--
+            }
+            for (i = 1; i <= last; i++) {
+                print lines[i]
+            }
+            if (last > 0) {
+                print ""
+            }
+            for (i = 1; i <= block_count; i++) {
+                print block[i]
+            }
+            first = insert_before
+            while (first <= line_count && lines[first] ~ /^[[:space:]]*$/) {
+                first++
+            }
+            if (first <= line_count) {
+                print ""
+                for (i = first; i <= line_count; i++) {
+                    print lines[i]
+                }
+            }
+        }
+    ' "$base" > "$output"
 }
 
 ensure_curl_xfercommand() {
@@ -166,6 +238,7 @@ write_atelier_config() {
     local stripped="$WORKDIR/pacman.conf.stripped"
     local trimmed="$WORKDIR/pacman.conf.trimmed"
     local with_xfer="$WORKDIR/pacman.conf.with-xfer"
+    local sections="$WORKDIR/pacman.conf.atelier-sections"
 
     strip_atelier_sections "$PACMAN_CONF" > "$stripped"
     # Drop trailing blank lines from the existing body so repeated runs produce
@@ -183,9 +256,8 @@ write_atelier_config() {
         }
     ' "$stripped" > "$trimmed"
     ensure_curl_xfercommand "$trimmed" "$with_xfer" || return 1
-    cp -- "$with_xfer" "$output" || return 1
-    printf '\n' >> "$output"
-    append_atelier_sections "$include_mirrorlists" >> "$output"
+    print_atelier_sections "$include_mirrorlists" > "$sections" || return 1
+    insert_atelier_sections "$with_xfer" "$sections" "$output" || return 1
 }
 
 printf 'Verifying Atelier signing key from %s\n' "$PUBLIC_KEY_URL"
