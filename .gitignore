@@ -1,5 +1,5 @@
 # Pacman packages, databases, signatures, and checksums are hosted on
-# SourceForge. Only documentation and directory structure belong in Git.
+# SourceForge instead of being stored in this Git repository.
 *.pkg.tar.*
 *.pkg.tar.*.sig
 
@@ -18,3 +18,6 @@ SHA256SUMS
 # Local staging/partial downloads
 *.part
 *.tmp
+
+# Internal maintenance scripts
+/scripts/
