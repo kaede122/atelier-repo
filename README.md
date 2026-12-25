@@ -60,6 +60,8 @@ Karena itu section Atelier harus berada di atas section repo sistem (biasanya
 `[system]`, lalu `[world]`/`[galaxy]`/`[extra]`): paket Atelier didahulukan,
 sedangkan paket yang tidak ada di Atelier otomatis dicari ke repo di bawahnya.
 
+```ini
+
 [atelier-common]
 SigLevel = Required
 Include = /etc/pacman.d/atelier-common-mirrorlist
